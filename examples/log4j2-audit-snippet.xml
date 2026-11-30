@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Audit routing for the Better Logs plugin.
+
+  The plugin emits one JSON audit record per line on a dedicated logger named
+  "graylog-audit". To separate those records from Graylog's noisy main log, add
+  the two fragments below to Graylog's own log4j2.xml:
+
+    * on-prem (deb/rpm):  /etc/graylog/server/log4j2.xml
+    * docker/ECS image:   mount a custom log4j2.xml and point Graylog at it with
+                          -Dlog4j.configurationFile=/path/to/log4j2.xml
+                          (e.g. via GRAYLOG_SERVER_JAVA_OPTS)
+
+  This is NOT a standalone file — copy the <RollingFile> into the existing
+  <Appenders> section and the <Logger> into the existing <Loggers> section.
+
+  Key points:
+    * PatternLayout "%m%n" writes ONLY the JSON message + newline, so the file
+      is clean JSON Lines with no extra log framing — ideal for shipping.
+    * additivity="false" means audit records go ONLY to this appender, never to
+      Graylog's console/main log. Drop it (or set true) if you also want them in
+      the normal log.
+-->
+<Fragments>
+
+    <!-- ===== add inside <Appenders> ===== -->
+    <RollingFile name="AuditFile"
+                 fileName="/var/lib/graylog-server/audit/audit.log"
+                 filePattern="/var/lib/graylog-server/audit/audit-%d{yyyy-MM-dd}-%i.log.gz">
+        <PatternLayout pattern="%m%n"/>
+        <Policies>
+            <SizeBasedTriggeringPolicy size="100MB"/>
+            <TimeBasedTriggeringPolicy/>
+        </Policies>
+        <DefaultRolloverStrategy max="20"/>
+    </RollingFile>
+
+    <!-- ===== add inside <Loggers> ===== -->
+    <Logger name="graylog-audit" level="info" additivity="false">
+        <AppenderRef ref="AuditFile"/>
+    </Logger>
+
+</Fragments>
